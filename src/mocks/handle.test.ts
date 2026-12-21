@@ -1,0 +1,108 @@
+import { readFile } from 'node:fs/promises'
+import { describe, expect, it } from 'vitest'
+import { getOrderFromResponse } from './testUtils'
+import { orderSchema } from '../api/schemas'
+import { handle, type HandlerDeps } from './handle'
+import { STAGES } from './stages'
+
+const deps: HandlerDeps = {
+  loadInvoice: async () => {
+    const buf = await readFile(new URL('./assets/invoice-demo.pdf', import.meta.url))
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
+  },
+}
+
+const call = (path: string, headers: Record<string, string> = {}) =>
+  handle(
+    new Request(`http://localhost${path}`, {
+      headers: { Authorization: 'Bearer test', ...headers },
+    }),
+    deps,
+  )
+
+describe('GET /api/orders/:number', () => {
+  it('по умолчанию отдаёт итог 131 786 ₽ по 9 из 10 позиций', async () => {
+    const response = await call('/api/orders/853933')
+    expect(response.status).toBe(200)
+    const order = await getOrderFromResponse(response)
+    expect(order.summary.totalKopecks).toBe(13_178_600)
+    expect(order.summary.quotedItems).toBe(9)
+    expect(order.summary.totalItems).toBe(10)
+    expect(order.summary.isFinal).toBe(false)
+    expect(order.stage.code).toBe('partially_quoted')
+    expect(order.payment.status).toBe('unpaid')
+  })
+
+  it('сумма позиции равна количество × цена', async () => {
+    const order = await getOrderFromResponse(await call('/api/orders/853933'))
+    for (const item of order.items) {
+      if (item.proposal) {
+        expect(item.proposal.lineTotalKopecks).toBe(item.quantity * item.proposal.unitPriceKopecks)
+      }
+    }
+  })
+
+  it('позиция без подбора не входит в итог и не имеет цены', async () => {
+    const order = await getOrderFromResponse(await call('/api/orders/853933'))
+    const pending = order.items.find((i) => i.status === 'pending')
+    expect(pending?.id).toBe(10)
+    expect(pending?.proposal).toBeNull()
+    expect(pending?.statusNote).toBeTruthy()
+  })
+
+  it.each(STAGES.map((s) => s.code))('этап %s проходит валидацию контракта', async (code) => {
+    const response = await call('/api/orders/853933', { 'X-Demo-Stage': code })
+    expect(orderSchema.safeParse(await response.json()).success).toBe(true)
+  })
+
+  it('до подбора итог равен null, а не нулю', async () => {
+    for (const code of ['received', 'sourcing'] as const) {
+      const order = await getOrderFromResponse(
+        await call('/api/orders/853933', { 'X-Demo-Stage': code }),
+      )
+      expect(order.summary.totalKopecks).toBeNull()
+      expect(order.invoice).toBeNull()
+      expect(order.payment.status).toBe('not_invoiced')
+    }
+  })
+
+  it('на этапе решения позиция 10 недоступна, итог окончательный и не изменился', async () => {
+    const order = await getOrderFromResponse(
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'needs_decision' }),
+    )
+    expect(order.stage.actionRequired).toBe(true)
+    expect(order.items.find((i) => i.id === 10)?.status).toBe('unavailable')
+    expect(order.summary.totalKopecks).toBe(13_178_600)
+    expect(order.summary.isFinal).toBe(true)
+  })
+
+  it('на последнем этапе заявка оплачена', async () => {
+    const order = await getOrderFromResponse(
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'in_fulfilment' }),
+    )
+    expect(order.payment.status).toBe('paid')
+  })
+
+  it('ошибки: чужая заявка, нет токена, имитация сбоя', async () => {
+    expect((await call('/api/orders/000')).status).toBe(404)
+    const noAuth = await handle(new Request('http://localhost/api/orders/853933'), deps)
+    expect(noAuth.status).toBe(401)
+    expect((await call('/api/orders/853933', { 'X-Demo-Fail': '500' })).status).toBe(500)
+  })
+})
+
+describe('GET /api/orders/:number/invoice', () => {
+  it('отдаёт PDF с именем файла', async () => {
+    const response = await call('/api/orders/853933/invoice')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('application/pdf')
+    expect(response.headers.get('Content-Disposition')).toContain('invoice-DEMO-853933.pdf')
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
+  })
+
+  it('до выставления счёта отвечает 409', async () => {
+    const response = await call('/api/orders/853933/invoice', { 'X-Demo-Stage': 'sourcing' })
+    expect(response.status).toBe(409)
+  })
+})

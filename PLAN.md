@@ -20,19 +20,19 @@
 - [x] Заглушка проверена: браузер и телефон
 
 ## Этап 2. Контракт, клиент, мок
-- [ ] `src/api/schemas.ts`: Zod-схемы заказа, позиции (`matched` | `pending`), этапа, оплаты
-- [ ] `src/api/client.ts`: fetch, разбор ошибок, переменные `VITE_API_MODE` и `VITE_API_URL`
-- [ ] `src/api/orders.ts`: `getOrder`, `downloadInvoice`
-- [ ] `src/mocks/handle.ts`: `handle(request) → Response`, итог считается здесь
-- [ ] `src/mocks/install.ts`: подмена `window.fetch` для `/api/*`, задержка, логи в консоль
-- [ ] В `main.tsx`: динамический импорт мока при `VITE_API_MODE=mock`, установка до рендера
-- [ ] `src/lib/format.ts`: деньги из копеек через `Intl`, `null` не превращается в 0
-- [ ] Тесты на `handle`: итог 13 178 600 коп., `qty × price = lineTotal`, `pending` не входит в итог, 404 для чужой заявки
-- [ ] Тесты проходят
+- [x] `src/api/schemas.ts`: Zod-схемы заказа, позиции (`matched` | `pending`), этапа, оплаты
+- [x] `src/api/client.ts`: fetch, разбор ошибок, переменные `VITE_API_MODE` и `VITE_API_URL`
+- [x] `src/api/orders.ts`: `getOrder`, `downloadInvoice`
+- [x] `src/mocks/handle.ts`: `handle(request) → Response`, итог считается здесь
+- [x] `src/mocks/install.ts`: подмена `window.fetch` для `/api/*`, задержка, логи в консоль
+- [x] В `main.tsx`: динамический импорт мока при `VITE_API_MODE=mock`, установка до рендера
+- [x] `src/lib/format.ts`: деньги из копеек через `Intl`, `null` не превращается в 0
+- [x] Тесты на `handle`: итог 13 178 600 коп., `qty × price = lineTotal`, `pending` не входит в итог, 404 для чужой заявки
+- [x] Тесты проходят
 
 ## Этап 3. Статусы и демо-режим
-- [ ] `src/mocks/stages.ts`: данные этапов и ответ API для каждого этапа
-- [ ] Демо-параметр этапа в запросе (`?stage=` → заголовок или параметр)
+- [x] `src/mocks/stages.ts`: данные этапов и ответ API для каждого этапа
+- [x] Демо-параметр этапа в запросе (мок читает `X-Demo-Stage`/`X-Demo-Fail`; отправка из панели ещё не сделана) (`?stage=` → заголовок или параметр)
 - [ ] `src/demo/DemoPanel`: переключение этапов, имитация 404/500/задержки; включается `VITE_DEMO=true`
 - [ ] Этап по умолчанию: 9 из 10 подобрано, счёт предварительный, оплата не поступила
 - [ ] Страница не содержит демо-логики

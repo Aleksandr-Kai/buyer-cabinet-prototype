@@ -104,6 +104,7 @@ PDF-счёт. Ответ `200`: `Content-Type: application/pdf`, `Content-Dispos
 | 404 | `order_not_found` | заявки нет (мок знает только `853933`) |
 | 409 | `invoice_not_ready` | счёт ещё не выставлен (`invoice: null`) |
 | 500 | `internal_error` | сбой сервера |
+| 504 | `timeout` | сервер не ответил вовремя (имитируется в демо) |
 
 ## Демо-режим (только `VITE_DEMO=true` / мок)
 - Заголовок запроса `X-Demo-Stage: received | sourcing | partially_quoted | needs_decision | in_fulfilment` задаёт этап. По умолчанию `partially_quoted`.
