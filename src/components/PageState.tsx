@@ -69,3 +69,22 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => vo
     </div>
   )
 }
+
+/** Показывается над уже загруженной заявкой, если фоновое обновление не удалось. */
+export function RefreshFailedNotice({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  const { title } = describe(error)
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950"
+    >
+      <p>
+        <span className="font-semibold">Не удалось обновить данные: {title.toLowerCase()}.</span>{' '}
+        Показаны данные на момент последней загрузки.
+      </p>
+      <button type="button" onClick={onRetry} className="font-medium underline underline-offset-2">
+        Повторить
+      </button>
+    </div>
+  )
+}

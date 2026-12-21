@@ -16,8 +16,7 @@ Vite, React, TypeScript, Tailwind, TanStack Query, Zod, Vitest. Деплой н�
 ```
 src/
   api/        client.ts, orders.ts, schemas.ts  — единственное место, где страница общается с «бэкендом»
-  components/ PageHeader, ActionNotice, StatusStepper, ItemsList, ItemCard, Requisites, PageState
-              (этап 6 добавит блок итога и кнопку счёта)
+  components/ PageHeader, ActionNotice, StatusStepper, ItemsList, ItemCard, Totals, InvoiceButton, Requisites, PageState
   demo/       DemoPanel, demoState, requestLog (только при VITE_DEMO=true)
   mocks/      handle.ts, install.ts, stages.ts, text.ts, order.json, assets/invoice-demo.pdf
   lib/        format.ts, download.ts
