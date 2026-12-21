@@ -28,7 +28,7 @@ export default function ItemsList({ order }: { order: Order }) {
 
       <ol className="mt-4 space-y-3">
         {order.items.map((item, index) => (
-          <ItemCard key={item.id} item={item} index={index} />
+          <ItemCard key={item.id} item={item} index={index} orderNumber={order.number} />
         ))}
       </ol>
     </section>

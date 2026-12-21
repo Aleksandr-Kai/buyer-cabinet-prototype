@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { Order } from '../api/schemas'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   DEFAULT_DEMO_STAGE,
@@ -8,6 +9,7 @@ import {
   setDemoState,
   subscribeDemo,
   type DemoFail,
+  type DemoStage,
 } from './demoState'
 
 const PLAY_STEP_MS = 2500
@@ -49,6 +51,25 @@ export default function DemoPanel() {
   }
 
   useEffect(() => () => window.clearInterval(timer.current), [])
+
+  // Когда сам сервер перевёл заявку на другой этап (например, после «Исключить из заказа»),
+  // панель подстраивается под него, чтобы её выбор не расходился с тем, что видно на странице.
+  useEffect(() => {
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return
+      if (event.query.queryKey[0] !== 'order') return
+      const data = event.query.state.data as Order | undefined
+      if (!data) return
+      const active = getDemoState().stage ?? DEFAULT_DEMO_STAGE
+      const implied: DemoStage =
+        data.stage.code === 'sourcing'
+          ? active.startsWith('sourcing')
+            ? active
+            : 'sourcing_partial'
+          : data.stage.code
+      if (implied !== active) setDemoState({ stage: implied })
+    })
+  }, [queryClient])
 
   return (
     <aside

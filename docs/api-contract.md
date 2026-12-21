@@ -56,7 +56,9 @@
         "unitPriceKopecks": 203800,
         "lineTotalKopecks": 1630400,
         "shippingEta": "2-3 рабочих дня после оплаты"
-      }
+      },
+      "statusNote": null,
+      "actions": []
     },
     {
       "id": 10,
@@ -65,7 +67,8 @@
       "quantity": 4,
       "unit": "шт.",
       "proposal": null,
-      "statusNote": "Подбираем у поставщиков. Цену и срок сообщим, когда подберём."
+      "statusNote": "Подбираем у поставщиков. Цену и срок сообщим, когда подберём.",
+      "actions": []
     }
   ],
   "summary": {
@@ -83,7 +86,8 @@
 - `stage.steps[].state`: `done` | `current` | `upcoming`; `note` — короткое пояснение только у текущего этапа, у остальных `null`.
 - `payment.status`: `not_invoiced` | `unpaid` | `paid`.
 - `invoice`: `null`, пока счёт не выставлен (этапы 1–2).
-- `items[].status`: `matched` | `pending` | `unavailable`.
+- `items[].status`: `matched` | `pending` | `unavailable` (подобрать не удалось) | `excluded` (исключена по решению покупателя).
+- `items[].actions`: действия, которые сервер разрешает покупателю над позицией: `exclude`, `discuss_replacement`. Страница показывает кнопки только для перечисленных.
 - `items[].proposal`: `null`, если позиция не `matched`. Внутри все поля обязательны.
 - `summary.totalKopecks`: `null`, пока итог не рассчитан (этапы 1–2). **Не `0`.**
 - Инварианты: `totalKopecks` = сумма `lineTotalKopecks` по `matched`; `lineTotalKopecks` = `quantity × unitPriceKopecks`; `quotedItems` = число `matched`.
@@ -91,6 +95,12 @@
 ## GET /api/orders/:number/invoice
 PDF-счёт. Ответ `200`: `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="invoice-DEMO-853933.pdf"`, тело — файл.
 Требует авторизации (в моке принимается любой `Authorization: Bearer ...`; клиент отправляет `Bearer demo-token`).
+
+## POST /api/orders/:number/items/:id/exclude
+Исключить позицию из заказа (доступно, если в `actions` есть `exclude`). Ответ `200`: обновлённая заявка (в формате `GET /api/orders/:number`); заявка переходит к этапу оплаты. Если действие недоступно: `409 action_not_allowed`; нет позиции: `404 item_not_found`.
+
+## POST /api/orders/:number/items/:id/replacement
+Попросить менеджера обсудить замену (доступно, если в `actions` есть `discuss_replacement`). Ответ `202`: `{ "message": "Менеджер свяжется с вами по замене." }`. Статус заявки и позиции не меняется.
 
 ## Ошибки
 Формат тела:
@@ -104,6 +114,8 @@ PDF-счёт. Ответ `200`: `Content-Type: application/pdf`, `Content-Dispos
 | 403 | `forbidden` | заявка принадлежит другому покупателю |
 | 404 | `order_not_found` | заявки нет (мок знает только `853933`) |
 | 409 | `invoice_not_ready` | счёт ещё не выставлен (`invoice: null`) |
+| 409 | `action_not_allowed` | действие над позицией сейчас недоступно |
+| 404 | `item_not_found` | нет позиции с таким номером |
 | 500 | `internal_error` | сбой сервера |
 | 504 | `timeout` | сервер не ответил вовремя (имитируется в демо) |
 

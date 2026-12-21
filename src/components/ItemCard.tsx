@@ -1,11 +1,18 @@
+import { useState } from 'react'
+import { useExcludeItem, useRequestReplacement } from '../api/orders'
 import type { OrderItem } from '../api/schemas'
 import { formatMoney, formatQuantity } from '../lib/format'
 
 const STATUS: Record<OrderItem['status'], { label: string; className: string }> = {
   matched: { label: 'Подобрано', className: 'bg-emerald-100 text-emerald-950 ring-emerald-300' },
   pending: { label: 'Ожидает подбора', className: 'bg-sky-100 text-sky-950 ring-sky-300' },
+  // Тот же тёплый цвет, что у плашки «Требуется ваше действие»: позиция требует внимания.
   unavailable: {
     label: 'Подобрать не удалось',
+    className: 'bg-amber-50 text-amber-950 ring-amber-300',
+  },
+  excluded: {
+    label: 'Исключена из заказа',
     className: 'bg-slate-200 text-slate-900 ring-slate-400',
   },
 }
@@ -44,7 +51,95 @@ function Stat({
   )
 }
 
-export default function ItemCard({ item, index }: { item: OrderItem; index: number }) {
+function ItemActions({ item, orderNumber }: { item: OrderItem; orderNumber: string }) {
+  const exclude = useExcludeItem(orderNumber)
+  const replacement = useRequestReplacement(orderNumber)
+  const [confirming, setConfirming] = useState(false)
+  const canExclude = item.actions.includes('exclude')
+  const canDiscuss = item.actions.includes('discuss_replacement')
+  const error = exclude.error ?? replacement.error
+  const busy = exclude.isPending || replacement.isPending
+
+  const button =
+    'rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+
+  return (
+    <div className="mt-4 border-t border-slate-100 pt-4">
+      {confirming ? (
+        <div role="group" aria-label="Подтверждение исключения" className="space-y-3">
+          <p className="text-sm text-slate-800">
+            Исключить позицию «{item.clientName}» из заказа? Заказ перейдёт к оплате без неё.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => exclude.mutate(item.id)}
+              className={`${button} border-slate-900 bg-slate-900 text-white hover:bg-slate-800`}
+            >
+              {exclude.isPending ? 'Исключаем…' : 'Да, исключить'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+              className={`${button} border-slate-300 bg-white text-slate-900 hover:bg-slate-50`}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {canExclude && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+              className={`${button} border-slate-300 bg-white text-slate-900 hover:bg-slate-50`}
+            >
+              Исключить из заказа
+            </button>
+          )}
+          {canDiscuss && !replacement.isSuccess && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => replacement.mutate(item.id)}
+              className={`${button} border-slate-300 bg-white text-slate-900 hover:bg-slate-50`}
+            >
+              {replacement.isPending ? 'Отправляем…' : 'Обсудить замену'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {replacement.isSuccess && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950"
+        >
+          {replacement.data}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-800">
+          Не удалось выполнить действие: {error.message}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export default function ItemCard({
+  item,
+  index,
+  orderNumber,
+}: {
+  item: OrderItem
+  index: number
+  orderNumber: string
+}) {
   const status = STATUS[item.status]
   const { proposal } = item
   const muted = proposal === null
@@ -106,10 +201,16 @@ export default function ItemCard({ item, index }: { item: OrderItem; index: numb
           </>
         ) : (
           <div className="col-span-2 text-sm text-slate-600 md:col-span-3">
-            Цена, сумма и срок отгрузки появятся, когда позиция будет подобрана.
+            {item.status === 'pending'
+              ? 'Цена, сумма и срок отгрузки появятся, когда позиция будет подобрана.'
+              : item.status === 'unavailable'
+                ? 'Цены и срока нет: подобрать эту позицию не удалось.'
+                : 'Цена и срок не указываются: позиция исключена из заказа.'}
           </div>
         )}
       </dl>
+
+      {item.actions.length > 0 && <ItemActions item={item} orderNumber={orderNumber} />}
     </li>
   )
 }

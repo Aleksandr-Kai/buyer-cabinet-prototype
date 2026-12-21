@@ -1,4 +1,4 @@
-import type { Order, PaymentStatus, StageCode } from '../api/schemas'
+import type { ItemAction, Order, PaymentStatus, StageCode } from '../api/schemas'
 import raw from './order.json'
 
 /**
@@ -55,7 +55,7 @@ interface ScenarioDef {
   /** Показывать ли предложения по подобранным позициям. */
   showQuotes: boolean
   /** Что с позицией, по которой предложения нет. */
-  unquoted: { status: 'pending' | 'unavailable'; note: string }
+  unquoted: { status: 'pending' | 'unavailable' | 'excluded'; note: string; actions: ItemAction[] }
   /** Подбор завершён и итог окончательный. */
   final: boolean
   payment: PaymentStatus
@@ -72,7 +72,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     stepNote: 'Заявка принята, ждёт своей очереди.',
     actionText: null,
     showQuotes: false,
-    unquoted: { status: 'pending', note: 'Позиция в очереди на подбор.' },
+    unquoted: { status: 'pending', note: 'Позиция в очереди на подбор.', actions: [] },
     final: false,
     payment: 'not_invoiced',
     summaryNote: () => 'Итог будет рассчитан, когда мы подберём товары.',
@@ -85,7 +85,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     stepNote: 'Ищем товары у поставщиков: пока подобрано 0 из 10.',
     actionText: null,
     showQuotes: false,
-    unquoted: { status: 'pending', note: 'Ищем подходящий товар у поставщиков.' },
+    unquoted: { status: 'pending', note: 'Ищем подходящий товар у поставщиков.', actions: [] },
     final: false,
     payment: 'not_invoiced',
     summaryNote: () => 'Итог будет рассчитан, когда мы подберём товары.',
@@ -102,6 +102,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     unquoted: {
       status: 'pending',
       note: 'Подбираем у поставщиков. Цену и срок сообщим, когда подберём.',
+      actions: [],
     },
     final: false,
     payment: 'unpaid',
@@ -120,7 +121,8 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     showQuotes: true,
     unquoted: {
       status: 'unavailable',
-      note: 'Поставщики не смогли предложить эту позицию. Менеджер свяжется с вами по замене.',
+      note: 'Поставщики не смогли предложить эту позицию. Вы можете исключить её из заказа или обсудить замену с менеджером.',
+      actions: ['exclude', 'discuss_replacement'],
     },
     final: false,
     payment: 'unpaid',
@@ -137,12 +139,13 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     actionText: 'Оплатите счёт, чтобы мы передали заказ в отгрузку.',
     showQuotes: true,
     unquoted: {
-      status: 'unavailable',
-      note: 'Эта позиция в заказ не входит.',
+      status: 'excluded',
+      note: 'Позиция исключена из заказа по вашему решению.',
+      actions: [],
     },
     final: true,
     payment: 'unpaid',
-    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Недостающая позиция в заказ не входит.`,
+    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Позиция, которую не удалось подобрать, в заказ не входит.`,
   },
   fulfilment: {
     stage: 'fulfilment',
@@ -153,12 +156,13 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     actionText: null,
     showQuotes: true,
     unquoted: {
-      status: 'unavailable',
-      note: 'Эта позиция в заказ не входит.',
+      status: 'excluded',
+      note: 'Позиция исключена из заказа по вашему решению.',
+      actions: [],
     },
     final: true,
     payment: 'paid',
-    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Недостающая позиция в заказ не входит.`,
+    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Позиция, которую не удалось подобрать, в заказ не входит.`,
   },
 }
 
@@ -182,9 +186,16 @@ export function buildOrder(scenario: Scenario): Order {
           shippingEta: item.shippingEta,
         },
         statusNote: null,
+        actions: [],
       }
     }
-    return { ...base, status: def.unquoted.status, proposal: null, statusNote: def.unquoted.note }
+    return {
+      ...base,
+      status: def.unquoted.status,
+      proposal: null,
+      statusNote: def.unquoted.note,
+      actions: def.unquoted.actions,
+    }
   })
 
   const matched = items.filter((i) => i.proposal !== null)

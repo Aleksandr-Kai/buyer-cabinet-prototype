@@ -143,3 +143,59 @@ describe('GET /api/orders/:number/invoice', () => {
     expect(response.status).toBe(409)
   })
 })
+
+const post = (path: string, headers: Record<string, string> = {}) =>
+  handle(
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test', ...headers },
+    }),
+    deps,
+  )
+
+describe('действия над позицией', () => {
+  it('на этапе уточнения у позиции 10 доступны оба действия, у остальных нет', async () => {
+    const order = await getOrderFromResponse(
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'clarification' }),
+    )
+    expect(order.items.find((i) => i.id === 10)?.actions).toEqual(['exclude', 'discuss_replacement'])
+    expect(order.items.filter((i) => i.id !== 10).every((i) => i.actions.length === 0)).toBe(true)
+  })
+
+  it('в других сценариях действий над позицией нет', async () => {
+    for (const code of ['sourcing_partial', 'payment', 'fulfilment'] as const) {
+      const order = await getOrderFromResponse(
+        await call('/api/orders/853933', { 'X-Demo-Stage': code }),
+      )
+      expect(order.items.every((i) => i.actions.length === 0)).toBe(true)
+    }
+  })
+
+  it('исключение позиции переводит заявку к оплате, итог не меняется', async () => {
+    const response = await post('/api/orders/853933/items/10/exclude', {
+      'X-Demo-Stage': 'clarification',
+    })
+    expect(response.status).toBe(200)
+    const order = await getOrderFromResponse(response)
+    expect(order.stage.code).toBe('payment')
+    expect(order.items.find((i) => i.id === 10)?.status).toBe('excluded')
+    expect(order.summary.totalKopecks).toBe(13_178_600)
+    expect(order.summary.isFinal).toBe(true)
+  })
+
+  it('обсуждение замены не меняет статус и возвращает сообщение', async () => {
+    const response = await post('/api/orders/853933/items/10/replacement', {
+      'X-Demo-Stage': 'clarification',
+    })
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ message: 'Менеджер свяжется с вами по замене.' })
+  })
+
+  it('недоступное действие даёт 409, неизвестная позиция 404', async () => {
+    expect((await post('/api/orders/853933/items/10/exclude')).status).toBe(409)
+    expect(
+      (await post('/api/orders/853933/items/99/exclude', { 'X-Demo-Stage': 'clarification' }))
+        .status,
+    ).toBe(404)
+  })
+})

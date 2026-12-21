@@ -24,27 +24,32 @@ export async function handle(request: Request, deps: HandlerDeps): Promise<Respo
   if (fail === '404') return errorResponse(404, 'order_not_found', 'Заявка не найдена')
   if (fail === 'timeout') return errorResponse(504, 'timeout', 'Сервер не ответил вовремя')
 
-  if (parts[0] !== 'orders' || parts.length < 2 || parts.length > 3) {
+  if (parts[0] !== 'orders' || parts.length < 2 || parts.length > 5) {
     return errorResponse(404, 'not_found', 'Ресурс не найден')
-  }
-  if (request.method !== 'GET') {
-    return errorResponse(405, 'method_not_allowed', 'Метод не поддерживается')
   }
   if (!/^Bearer\s+\S+/.test(request.headers.get('Authorization') ?? '')) {
     return errorResponse(401, 'unauthorized', 'Нужно войти в кабинет')
   }
 
-  const [, number, sub] = parts
+  const [, number, sub, itemId, action] = parts
   if (number !== ORDER_NUMBER) {
     return errorResponse(404, 'order_not_found', 'Заявка не найдена')
   }
 
   const stageHeader = request.headers.get('X-Demo-Stage')
-  const order = buildOrder(isScenario(stageHeader) ? stageHeader : DEFAULT_SCENARIO)
+  const scenario = isScenario(stageHeader) ? stageHeader : DEFAULT_SCENARIO
+  const order = buildOrder(scenario)
 
-  if (sub === undefined) return Response.json(order)
+  if (sub === undefined) {
+    return request.method === 'GET'
+      ? Response.json(order)
+      : errorResponse(405, 'method_not_allowed', 'Метод не поддерживается')
+  }
 
-  if (sub === 'invoice') {
+  if (sub === 'invoice' && itemId === undefined) {
+    if (request.method !== 'GET') {
+      return errorResponse(405, 'method_not_allowed', 'Метод не поддерживается')
+    }
     if (order.invoice === null) {
       return errorResponse(409, 'invoice_not_ready', 'Счёт ещё не выставлен')
     }
@@ -55,5 +60,24 @@ export async function handle(request: Request, deps: HandlerDeps): Promise<Respo
       },
     })
   }
+
+  // POST /api/orders/:number/items/:id/exclude | replacement
+  if (sub === 'items' && itemId !== undefined && (action === 'exclude' || action === 'replacement')) {
+    if (request.method !== 'POST') {
+      return errorResponse(405, 'method_not_allowed', 'Метод не поддерживается')
+    }
+    const item = order.items.find((i) => String(i.id) === itemId)
+    if (!item) return errorResponse(404, 'item_not_found', 'Позиция не найдена')
+    const needed = action === 'exclude' ? 'exclude' : 'discuss_replacement'
+    if (!item.actions.includes(needed)) {
+      return errorResponse(409, 'action_not_allowed', 'Это действие сейчас недоступно')
+    }
+    if (action === 'exclude') {
+      // Позиция исключена: подбор завершён, заявка переходит к оплате.
+      return Response.json(buildOrder('payment'))
+    }
+    return Response.json({ message: 'Менеджер свяжется с вами по замене.' }, { status: 202 })
+  }
+
   return errorResponse(404, 'not_found', 'Ресурс не найден')
 }

@@ -64,12 +64,14 @@ const proposalSchema = z.object({
 const itemSchema = z
   .object({
     id: z.number().int().positive(),
-    status: z.enum(['matched', 'pending', 'unavailable']),
+    status: z.enum(['matched', 'pending', 'unavailable', 'excluded']),
     clientName: z.string(),
     quantity: z.number().positive(),
     unit: z.string(),
     proposal: proposalSchema.nullable(),
     statusNote: z.string().nullable(),
+    /** Действия, которые сервер разрешает покупателю над этой позицией. */
+    actions: z.array(z.enum(['exclude', 'discuss_replacement'])),
   })
   .refine((item) => (item.status === 'matched') === (item.proposal !== null), {
     message: 'proposal должен быть задан ровно у позиций со статусом matched',
@@ -115,6 +117,9 @@ export const orderSchema = z
 
 export type Order = z.infer<typeof orderSchema>
 export type OrderItem = Order['items'][number]
+export type ItemAction = OrderItem['actions'][number]
+
+export const replacementResponseSchema = z.object({ message: z.string() })
 
 export const apiErrorBodySchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
