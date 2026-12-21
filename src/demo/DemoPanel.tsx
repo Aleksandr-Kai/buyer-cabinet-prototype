@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { Order } from '../api/schemas'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   DEFAULT_DEMO_STAGE,
   DEMO_FAILS,
@@ -13,16 +13,12 @@ import {
 } from './demoState'
 import { clearRequestLog, getRequestLog, subscribeRequestLog } from './requestLog'
 
-const PLAY_STEP_MS = 2500
-
 /** Панель для оценки интерфейса: имитирует действия сотрудников и сбои сервера. */
 export default function DemoPanel() {
   const queryClient = useQueryClient()
   const state = useSyncExternalStore(subscribeDemo, getDemoState)
   const log = useSyncExternalStore(subscribeRequestLog, getRequestLog)
   const [open, setOpen] = useState(() => window.innerWidth >= 1280)
-  const [playing, setPlaying] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
 
   const current = state.stage ?? DEFAULT_DEMO_STAGE
   const currentIndex = DEMO_STAGES.findIndex((s) => s.code === current)
@@ -31,28 +27,6 @@ export default function DemoPanel() {
     setDemoState(patch)
     void queryClient.invalidateQueries({ queryKey: ['order'] })
   }
-
-  function stopPlaying() {
-    window.clearInterval(timer.current)
-    setPlaying(false)
-  }
-
-  function play() {
-    stopPlaying()
-    setPlaying(true)
-    let index = 0
-    apply({ stage: DEMO_STAGES[0].code, fail: 'none' })
-    timer.current = window.setInterval(() => {
-      index += 1
-      if (index >= DEMO_STAGES.length) {
-        stopPlaying()
-        return
-      }
-      apply({ stage: DEMO_STAGES[index].code })
-    }, PLAY_STEP_MS)
-  }
-
-  useEffect(() => () => window.clearInterval(timer.current), [])
 
   // Когда сам сервер перевёл заявку на другой этап (например, после «Исключить из заказа»),
   // панель подстраивается под него, чтобы её выбор не расходился с тем, что видно на странице.
@@ -103,10 +77,7 @@ export default function DemoPanel() {
                 key={stage.code}
                 type="button"
                 aria-pressed={stage.code === current}
-                onClick={() => {
-                  stopPlaying()
-                  apply({ stage: stage.code })
-                }}
+                onClick={() => apply({ stage: stage.code })}
                 className={`rounded border px-2 py-1.5 text-left ${
                   stage.code === current
                     ? 'border-slate-900 bg-slate-900 text-white'
@@ -117,14 +88,6 @@ export default function DemoPanel() {
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={playing ? stopPlaying : play}
-            className="w-full rounded border border-slate-400 bg-white px-2 py-1.5 hover:bg-slate-100"
-          >
-            {playing ? 'Остановить' : 'Показать ход заявки'}
-          </button>
 
           <label className="block">
             <span className="mb-1 block text-xs text-slate-600">Имитация сбоя сервера</span>
