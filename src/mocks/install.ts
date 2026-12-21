@@ -18,8 +18,24 @@ export function installMockApi(): void {
     const started = performance.now()
     await new Promise((resolve) => setTimeout(resolve, 200 + Math.random() * 400))
     const response = await handle(request, deps)
-    console.info(
-      `[mock-api] ${request.method} ${url.pathname} → ${response.status} (${Math.round(performance.now() - started)} мс)`,
+    const durationMs = Math.round(performance.now() - started)
+    console.info(`[mock-api] ${request.method} ${url.pathname} → ${response.status} (${durationMs} мс)`)
+
+    // Сообщаем о запросе всем, кому интересно (например, демо-панели).
+    const demoHeaders = ['X-Demo-Stage', 'X-Demo-Fail']
+      .map((name) => [name, request.headers.get(name)] as const)
+      .filter(([, value]) => value)
+      .map(([name, value]) => `${name.replace('X-Demo-', '').toLowerCase()}=${value}`)
+    window.dispatchEvent(
+      new CustomEvent('mock-api:request', {
+        detail: {
+          method: request.method,
+          path: url.pathname,
+          status: response.status,
+          durationMs,
+          demo: demoHeaders.length ? demoHeaders.join(', ') : null,
+        },
+      }),
     )
     return response
   }

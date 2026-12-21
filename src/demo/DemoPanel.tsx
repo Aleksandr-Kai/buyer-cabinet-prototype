@@ -11,6 +11,7 @@ import {
   type DemoFail,
   type DemoStage,
 } from './demoState'
+import { clearRequestLog, getRequestLog, subscribeRequestLog } from './requestLog'
 
 const PLAY_STEP_MS = 2500
 
@@ -18,6 +19,7 @@ const PLAY_STEP_MS = 2500
 export default function DemoPanel() {
   const queryClient = useQueryClient()
   const state = useSyncExternalStore(subscribeDemo, getDemoState)
+  const log = useSyncExternalStore(subscribeRequestLog, getRequestLog)
   const [open, setOpen] = useState(() => window.innerWidth >= 1280)
   const [playing, setPlaying] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -74,7 +76,7 @@ export default function DemoPanel() {
   return (
     <aside
       aria-label="Демо-режим"
-      className="fixed right-3 bottom-3 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-amber-300 bg-amber-50 text-sm text-slate-900 shadow-lg"
+      className="fixed right-3 bottom-3 z-50 max-h-[calc(100vh-1.5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-lg border border-amber-300 bg-amber-50 text-sm text-slate-900 shadow-lg"
     >
       <button
         type="button"
@@ -138,6 +140,55 @@ export default function DemoPanel() {
               ))}
             </select>
           </label>
+
+          <section aria-label="Журнал запросов к API">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-xs font-medium text-slate-700">
+                Журнал запросов{log.length > 0 && ` (${log.length})`}
+              </h2>
+              {log.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearRequestLog}
+                  className="text-xs text-blue-700 hover:underline"
+                >
+                  Очистить
+                </button>
+              )}
+            </div>
+            <ol
+              aria-live="polite"
+              className="max-h-44 space-y-1 overflow-y-auto rounded border border-amber-200 bg-white p-1.5 font-mono text-[11px] leading-snug"
+            >
+              {log.length === 0 && (
+                <li className="px-1 py-0.5 font-sans text-xs text-slate-500">
+                  Запросов пока нет.
+                </li>
+              )}
+              {log.map((entry) => (
+                <li key={entry.id} className="rounded px-1 py-0.5 odd:bg-slate-50">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-slate-500">{entry.time.toLocaleTimeString('ru-RU')}</span>
+                    <span className="font-semibold">{entry.method}</span>
+                    <span
+                      className={`font-semibold ${
+                        entry.status >= 500
+                          ? 'text-red-700'
+                          : entry.status >= 400
+                            ? 'text-amber-800'
+                            : 'text-emerald-700'
+                      }`}
+                    >
+                      {entry.status}
+                    </span>
+                    <span className="ml-auto text-slate-500">{entry.durationMs} мс</span>
+                  </div>
+                  <div className="break-all text-slate-800">{entry.path}</div>
+                  {entry.demo && <div className="text-slate-500">{entry.demo}</div>}
+                </li>
+              ))}
+            </ol>
+          </section>
         </div>
       )}
     </aside>

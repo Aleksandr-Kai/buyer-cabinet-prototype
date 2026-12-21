@@ -1,4 +1,5 @@
 import { setHeaderProvider } from '../api/client'
+import { startRequestLog } from './requestLog'
 
 /**
  * Состояние демо-режима: выбранный этап и имитация сбоя.
@@ -64,6 +65,7 @@ export const getDemoState = (): DemoState => state
 
 /** Подключает демо-заголовки к запросам. Вызывается только при VITE_DEMO=true. */
 export function initDemo(): void {
+  startRequestLog()
   setHeaderProvider(() => {
     const headers: Record<string, string> = {}
     if (state.stage) headers['X-Demo-Stage'] = state.stage
