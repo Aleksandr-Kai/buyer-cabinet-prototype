@@ -1,6 +1,6 @@
 import type { ItemAction, Order, PaymentStatus, StageCode } from '../api/schemas'
 import raw from './order.json'
-import { decisionOn, notFound, notIncluded, remainingSearch, withoutThese } from './text'
+import { decisionOn, notIncluded, remainingSearch, withoutThese } from './text'
 
 /**
  * «Серверная» логика: по сценарию собирает ответ API. Страница эту логику не знает.
@@ -123,7 +123,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     title: 'Нужно ваше уточнение',
     description: 'Мы обработали все позиции, но не по всем удалось подобрать товар.',
     next: 'После вашего решения выставим окончательный счёт.',
-    stepNote: (c) => `${notFound(c.missing)}, нужен ваш ответ.`,
+    stepNote: () => 'Некоторые позиции подобрать не удалось. Требуется Ваше решение.',
     actionText: (c) =>
       `Выберите: оплатить заказ ${withoutThese(c.missing)} или обсудить с менеджером возможную замену.`,
     showQuotes: true,

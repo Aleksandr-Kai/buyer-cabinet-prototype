@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decisionOn, notFound, notIncluded, pluralForm, remainingSearch, withoutThese } from './text'
+import { decisionOn, notIncluded, pluralForm, remainingSearch, withoutThese } from './text'
 
 describe('тексты с числом позиций', () => {
   it('склоняет слово по числу', () => {
@@ -18,7 +18,6 @@ describe('тексты с числом позиций', () => {
   })
 
   it('одна позиция', () => {
-    expect(notFound(1)).toBe('Одну позицию подобрать не удалось')
     expect(remainingSearch(1)).toBe('Ищем оставшуюся позицию.')
     expect(withoutThese(1)).toBe('без этой позиции')
     expect(decisionOn(1)).toBe('недостающей позиции')
@@ -26,9 +25,6 @@ describe('тексты с числом позиций', () => {
   })
 
   it('несколько позиций', () => {
-    expect(notFound(2)).toBe('Не удалось подобрать 2 позиции')
-    expect(notFound(3)).toBe('Не удалось подобрать 3 позиции')
-    expect(notFound(5)).toBe('Не удалось подобрать 5 позиций')
     expect(remainingSearch(3)).toBe('Ищем оставшиеся позиции.')
     expect(withoutThese(2)).toBe('без этих позиций')
     expect(decisionOn(2)).toBe('недостающим позициям')

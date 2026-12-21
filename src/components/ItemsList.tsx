@@ -4,6 +4,10 @@ import ItemCard from './ItemCard'
 export default function ItemsList({ order }: { order: Order }) {
   const { quotedItems, totalItems } = order.summary
   const percent = Math.round((quotedItems / totalItems) * 100)
+  // Позиции, по которым нужно решение покупателя, показываем первыми (порядок остальных сохраняется).
+  const items = [...order.items].sort(
+    (a, b) => Number(b.actions.length > 0) - Number(a.actions.length > 0),
+  )
 
   return (
     <section aria-labelledby="items-title">
@@ -27,8 +31,8 @@ export default function ItemsList({ order }: { order: Order }) {
       </div>
 
       <ol className="mt-4 space-y-3">
-        {order.items.map((item, index) => (
-          <ItemCard key={item.id} item={item} index={index} orderNumber={order.number} />
+        {items.map((item) => (
+          <ItemCard key={item.id} item={item} orderNumber={order.number} />
         ))}
       </ol>
     </section>

@@ -131,15 +131,7 @@ function ItemActions({ item, orderNumber }: { item: OrderItem; orderNumber: stri
   )
 }
 
-export default function ItemCard({
-  item,
-  index,
-  orderNumber,
-}: {
-  item: OrderItem
-  index: number
-  orderNumber: string
-}) {
+export default function ItemCard({ item, orderNumber }: { item: OrderItem; orderNumber: string }) {
   const status = STATUS[item.status]
   const { proposal } = item
   const muted = proposal === null
@@ -151,7 +143,7 @@ export default function ItemCard({
       }`}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-slate-500">Позиция {index + 1}</span>
+        <span className="text-sm font-medium text-slate-500">Позиция {item.id}</span>
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${status.className}`}
         >

@@ -8,12 +8,6 @@ export function pluralForm(n: number, one: string, few: string, many: string): s
   return many
 }
 
-/** «Одну позицию подобрать не удалось» / «Не удалось подобрать 3 позиции». */
-export const notFound = (n: number): string =>
-  n === 1
-    ? 'Одну позицию подобрать не удалось'
-    : `Не удалось подобрать ${n} ${pluralForm(n, 'позицию', 'позиции', 'позиций')}`
-
 export const remainingSearch = (n: number): string =>
   n === 1 ? 'Ищем оставшуюся позицию.' : 'Ищем оставшиеся позиции.'
 
