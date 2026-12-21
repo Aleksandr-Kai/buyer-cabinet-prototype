@@ -16,8 +16,8 @@
 - [x] Создать репозиторий GitHub, `.gitignore` с `notes/` и `materials/`
 - [x] Заглушка страницы с `fetch('/api/orders/853933')`
 - [x] Деплой на production: https://buyer-cabinet-prototype-amber.vercel.app (вручную `vercel deploy --prod`)
-- [ ] Автодеплой из GitHub: выдать приложению Vercel доступ к репозиторию
-- [ ] Проверить заглушку в инкогнито и с телефона (curl и браузер ок; телефон проверить вручную)
+- [x] Автодеплой из GitHub подключён
+- [x] Заглушка проверена: браузер и телефон
 
 ## Этап 2. Контракт, клиент, мок
 - [ ] `src/api/schemas.ts`: Zod-схемы заказа, позиции (`matched` | `pending`), этапа, оплаты
