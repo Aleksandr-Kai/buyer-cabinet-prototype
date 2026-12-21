@@ -13,7 +13,7 @@ const STATUS: Record<OrderItem['status'], { label: string; className: string }> 
   },
   excluded: {
     label: 'Исключена из заказа',
-    className: 'bg-slate-200 text-slate-900 ring-slate-400',
+    className: 'bg-amber-50 text-amber-950 ring-amber-300',
   },
 }
 
