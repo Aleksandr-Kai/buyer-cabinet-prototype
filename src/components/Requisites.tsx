@@ -39,7 +39,7 @@ export default function Requisites({ payer }: { payer: Order['payer'] }) {
         aria-expanded={open}
         aria-controls="payer-details"
         onClick={() => setOpen((v) => !v)}
-        className="mt-3 text-sm font-medium text-blue-700 underline-offset-2 hover:underline md:hidden"
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-blue-700 underline-offset-2 hover:underline md:hidden"
       >
         {open ? 'Скрыть реквизиты' : 'Показать все реквизиты'}
       </button>

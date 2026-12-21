@@ -14,11 +14,14 @@ import {
 import { clearRequestLog, getRequestLog, subscribeRequestLog } from './requestLog'
 
 /** Панель для оценки интерфейса: имитирует действия сотрудников и сбои сервера. */
+// Раньше панель перекрывала бы правый край страницы (колонка по центру, шириной 56 rem).
+const OPEN_BY_DEFAULT_FROM = 1600
+
 export default function DemoPanel() {
   const queryClient = useQueryClient()
   const state = useSyncExternalStore(subscribeDemo, getDemoState)
   const log = useSyncExternalStore(subscribeRequestLog, getRequestLog)
-  const [open, setOpen] = useState(() => window.innerWidth >= 1280)
+  const [open, setOpen] = useState(() => window.innerWidth >= OPEN_BY_DEFAULT_FROM)
 
   const current = state.stage ?? DEFAULT_DEMO_STAGE
   const currentIndex = DEMO_STAGES.findIndex((s) => s.code === current)
@@ -54,7 +57,7 @@ export default function DemoPanel() {
     >
       <button
         type="button"
-        className="flex w-full items-center justify-between px-3 py-2 font-medium"
+        className="flex min-h-11 w-full items-center justify-between px-3 py-2 font-medium"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -106,9 +109,9 @@ export default function DemoPanel() {
 
           <section aria-label="Журнал запросов к API">
             <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-xs font-medium text-slate-700">
+              <h3 className="text-xs font-medium text-slate-700">
                 Журнал запросов{log.length > 0 && ` (${log.length})`}
-              </h2>
+              </h3>
               {log.length > 0 && (
                 <button
                   type="button"

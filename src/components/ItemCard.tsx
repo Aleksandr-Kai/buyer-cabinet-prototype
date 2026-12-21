@@ -60,8 +60,7 @@ function ItemActions({ item, orderNumber }: { item: OrderItem; orderNumber: stri
   const error = exclude.error ?? replacement.error
   const busy = exclude.isPending || replacement.isPending
 
-  const button =
-    'rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+  const button = 'min-h-11 rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-50'
 
   return (
     <div className="mt-4 border-t border-slate-100 pt-4">

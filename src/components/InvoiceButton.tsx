@@ -26,7 +26,7 @@ export default function InvoiceButton({
         disabled={unavailable || download.isPending}
         aria-busy={download.isPending}
         onClick={() => download.mutate()}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-base font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 md:w-auto"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-base font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 md:w-auto"
       >
         <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12" strokeLinecap="round" strokeLinejoin="round" />
@@ -58,7 +58,7 @@ export default function InvoiceButton({
           <button
             type="button"
             onClick={() => download.mutate()}
-            className="mt-1 font-medium underline underline-offset-2"
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-2"
           >
             Повторить
           </button>

@@ -2,7 +2,7 @@ import { ApiError } from '../api/client'
 
 export function OrderSkeleton() {
   return (
-    <div role="status" aria-label="Загрузка заявки" className="animate-pulse space-y-4">
+    <div role="status" aria-label="Загрузка заявки" className="animate-pulse space-y-4 motion-reduce:animate-none">
       <div className="h-4 w-40 rounded bg-slate-200" />
       <div className="h-9 w-64 rounded bg-slate-200" />
       <div className="flex gap-2">
@@ -62,7 +62,7 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => vo
       <button
         type="button"
         onClick={onRetry}
-        className="mt-4 rounded-lg bg-red-900 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+        className="mt-4 min-h-11 rounded-lg bg-red-900 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
       >
         Повторить
       </button>
@@ -82,7 +82,11 @@ export function RefreshFailedNotice({ error, onRetry }: { error: Error; onRetry:
         <span className="font-semibold">Не удалось обновить данные: {title.toLowerCase()}.</span>{' '}
         Показаны данные на момент последней загрузки.
       </p>
-      <button type="button" onClick={onRetry} className="font-medium underline underline-offset-2">
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex min-h-11 items-center font-medium underline underline-offset-2"
+      >
         Повторить
       </button>
     </div>

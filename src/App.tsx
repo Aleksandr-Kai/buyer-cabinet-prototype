@@ -13,7 +13,7 @@ export default function App() {
   const { data, error, isError, isPending, refetch } = useOrder(ORDER_NUMBER)
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24 text-slate-900">
+    <div className="min-h-screen bg-slate-50 pb-24 text-slate-900 antialiased">
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
         {isPending && <OrderSkeleton />}
         {isError && !data && <ErrorState error={error} onRetry={() => void refetch()} />}
