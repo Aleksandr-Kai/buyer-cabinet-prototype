@@ -28,8 +28,20 @@ function describe(error: Error): { title: string; hint: string } {
     if (error.status === 0) {
       return { title: 'Нет соединения', hint: 'Проверьте интернет и повторите попытку.' }
     }
+    if (error.status === 504 || error.code === 'timeout') {
+      return { title: 'Сервер не ответил', hint: 'Ответ идёт слишком долго. Повторите попытку.' }
+    }
+    if ((error.status === 502 && error.code !== 'invalid_response') || error.status === 503) {
+      return {
+        title: 'Сервис временно недоступен',
+        hint: 'Повторите попытку чуть позже.',
+      }
+    }
     if (error.status >= 500) {
-      return { title: 'Сервис временно недоступен', hint: 'Мы уже знаем о проблеме. Повторите попытку чуть позже.' }
+      return {
+        title: 'Ошибка на сервере',
+        hint: 'Не удалось загрузить заявку. Повторите попытку. Если ошибка повторится, обратитесь к менеджеру.',
+      }
     }
   }
   return { title: 'Не удалось загрузить заявку', hint: 'Повторите попытку.' }
