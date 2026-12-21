@@ -1,5 +1,6 @@
 import { getInvoice, useOrder } from './api/orders'
 import { ErrorState, OrderSkeleton } from './components/PageState'
+import ItemsList from './components/ItemsList'
 import PageHeader from './components/PageHeader'
 import Requisites from './components/Requisites'
 import StageCard from './components/StageCard'
@@ -29,6 +30,7 @@ export default function App() {
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
               <StatusStepper steps={data.stage.steps} />
             </div>
+            <ItemsList order={data} />
             <Requisites payer={data.payer} />
 
             {/* Временный блок: заменится на этапах 5–6 (позиции, итог, счёт). */}
