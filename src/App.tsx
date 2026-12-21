@@ -1,9 +1,9 @@
 import { getInvoice, useOrder } from './api/orders'
+import ActionNotice from './components/ActionNotice'
 import { ErrorState, OrderSkeleton } from './components/PageState'
 import ItemsList from './components/ItemsList'
 import PageHeader from './components/PageHeader'
 import Requisites from './components/Requisites'
-import StageCard from './components/StageCard'
 import StatusStepper from './components/StatusStepper'
 import { saveBlob } from './lib/download'
 import { formatMoney } from './lib/format'
@@ -26,7 +26,7 @@ export default function App() {
         {!isError && data && (
           <>
             <PageHeader order={data} />
-            <StageCard stage={data.stage} />
+            <ActionNotice stage={data.stage} />
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
               <StatusStepper steps={data.stage.steps} />
             </div>
