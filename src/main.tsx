@@ -11,10 +11,15 @@ async function bootstrap() {
     const { installMockApi } = await import('./mocks/install')
     installMockApi()
   }
+  const demo = import.meta.env.VITE_DEMO === 'true'
+  if (demo) (await import('./demo/demoState')).initDemo()
+  const DemoPanel = demo ? (await import('./demo/DemoPanel')).default : null
+
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <App />
+        {DemoPanel && <DemoPanel />}
       </QueryClientProvider>
     </StrictMode>,
   )

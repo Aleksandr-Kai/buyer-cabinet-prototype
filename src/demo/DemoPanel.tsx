@@ -1,0 +1,124 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  DEMO_FAILS,
+  DEMO_STAGES,
+  getDemoState,
+  setDemoState,
+  subscribeDemo,
+  type DemoFail,
+} from './demoState'
+
+const DEFAULT_STAGE = 'partially_quoted'
+const PLAY_STEP_MS = 2500
+
+/** Панель для оценки интерфейса: имитирует действия сотрудников и сбои сервера. */
+export default function DemoPanel() {
+  const queryClient = useQueryClient()
+  const state = useSyncExternalStore(subscribeDemo, getDemoState)
+  const [open, setOpen] = useState(true)
+  const [playing, setPlaying] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+
+  const current = state.stage ?? DEFAULT_STAGE
+  const currentIndex = DEMO_STAGES.findIndex((s) => s.code === current)
+
+  function apply(patch: Parameters<typeof setDemoState>[0]) {
+    setDemoState(patch)
+    void queryClient.invalidateQueries({ queryKey: ['order'] })
+  }
+
+  function stopPlaying() {
+    window.clearInterval(timer.current)
+    setPlaying(false)
+  }
+
+  function play() {
+    stopPlaying()
+    setPlaying(true)
+    let index = 0
+    apply({ stage: DEMO_STAGES[0].code, fail: 'none' })
+    timer.current = window.setInterval(() => {
+      index += 1
+      if (index >= DEMO_STAGES.length) {
+        stopPlaying()
+        return
+      }
+      apply({ stage: DEMO_STAGES[index].code })
+    }, PLAY_STEP_MS)
+  }
+
+  useEffect(() => () => window.clearInterval(timer.current), [])
+
+  return (
+    <aside
+      aria-label="Демо-режим"
+      className="fixed right-3 bottom-3 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-lg border border-amber-300 bg-amber-50 text-sm text-slate-900 shadow-lg"
+    >
+      <button
+        type="button"
+        className="flex w-full items-center justify-between px-3 py-2 font-medium"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>Демо-режим</span>
+        <span className="text-xs font-normal text-slate-600">
+          {open ? 'свернуть' : `этап ${currentIndex + 1} из ${DEMO_STAGES.length}`}
+        </span>
+      </button>
+
+      {open && (
+        <div className="space-y-3 border-t border-amber-200 px-3 py-3">
+          <p className="text-xs text-slate-600">
+            Инструмент для оценки прототипа: имитирует действия сотрудников компании. В готовом
+            кабинете его нет.
+          </p>
+
+          <div role="group" aria-label="Этап обработки заявки" className="grid gap-1">
+            {DEMO_STAGES.map((stage) => (
+              <button
+                key={stage.code}
+                type="button"
+                aria-pressed={stage.code === current}
+                onClick={() => {
+                  stopPlaying()
+                  apply({ stage: stage.code })
+                }}
+                className={`rounded border px-2 py-1.5 text-left ${
+                  stage.code === current
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-amber-200 bg-white hover:bg-amber-100'
+                }`}
+              >
+                {stage.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={playing ? stopPlaying : play}
+            className="w-full rounded border border-slate-400 bg-white px-2 py-1.5 hover:bg-slate-100"
+          >
+            {playing ? 'Остановить' : 'Показать ход заявки'}
+          </button>
+
+          <label className="block">
+            <span className="mb-1 block text-xs text-slate-600">Имитация сбоя сервера</span>
+            <select
+              value={state.fail}
+              onChange={(e) => apply({ fail: e.target.value as DemoFail })}
+              className="w-full rounded border border-amber-200 bg-white px-2 py-1.5"
+            >
+              {DEMO_FAILS.map((fail) => (
+                <option key={fail.code} value={fail.code}>
+                  {fail.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </aside>
+  )
+}
