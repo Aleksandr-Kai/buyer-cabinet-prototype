@@ -23,6 +23,7 @@ export const DEFAULT_DEMO_STAGE: DemoStage = 'sourcing_partial'
 
 export const DEMO_FAILS = [
   { code: 'none', label: 'Без сбоя' },
+  { code: '403', label: 'Ошибка 403' },
   { code: '404', label: 'Ошибка 404' },
   { code: '500', label: 'Ошибка 500' },
   { code: 'timeout', label: 'Таймаут' },

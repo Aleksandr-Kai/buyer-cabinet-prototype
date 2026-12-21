@@ -21,6 +21,7 @@ export async function handle(request: Request, deps: HandlerDeps): Promise<Respo
   // Демо: имитация сбоев. Реальный бэкенд этот заголовок игнорирует.
   const fail = request.headers.get('X-Demo-Fail')
   if (fail === '500') return errorResponse(500, 'internal_error', 'Внутренняя ошибка сервера')
+  if (fail === '403') return errorResponse(403, 'forbidden', 'Нет доступа к заявке')
   if (fail === '404') return errorResponse(404, 'order_not_found', 'Заявка не найдена')
   if (fail === 'timeout') return errorResponse(504, 'timeout', 'Сервер не ответил вовремя')
 

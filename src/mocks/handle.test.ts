@@ -125,6 +125,9 @@ describe('GET /api/orders/:number', () => {
     const noAuth = await handle(new Request('http://localhost/api/orders/853933'), deps)
     expect(noAuth.status).toBe(401)
     expect((await call('/api/orders/853933', { 'X-Demo-Fail': '500' })).status).toBe(500)
+    const forbidden = await call('/api/orders/853933', { 'X-Demo-Fail': '403' })
+    expect(forbidden.status).toBe(403)
+    expect((await forbidden.json()).error.code).toBe('forbidden')
   })
 })
 
