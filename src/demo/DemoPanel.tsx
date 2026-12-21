@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
+  DEFAULT_DEMO_STAGE,
   DEMO_FAILS,
   DEMO_STAGES,
   getDemoState,
@@ -9,7 +10,6 @@ import {
   type DemoFail,
 } from './demoState'
 
-const DEFAULT_STAGE = 'partially_quoted'
 const PLAY_STEP_MS = 2500
 
 /** Панель для оценки интерфейса: имитирует действия сотрудников и сбои сервера. */
@@ -20,7 +20,7 @@ export default function DemoPanel() {
   const [playing, setPlaying] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
-  const current = state.stage ?? DEFAULT_STAGE
+  const current = state.stage ?? DEFAULT_DEMO_STAGE
   const currentIndex = DEMO_STAGES.findIndex((s) => s.code === current)
 
   function apply(patch: Parameters<typeof setDemoState>[0]) {
@@ -63,7 +63,7 @@ export default function DemoPanel() {
       >
         <span>Демо-режим</span>
         <span className="text-xs font-normal text-slate-600">
-          {open ? 'свернуть' : `этап ${currentIndex + 1} из ${DEMO_STAGES.length}`}
+          {open ? 'свернуть' : `сценарий ${currentIndex + 1} из ${DEMO_STAGES.length}`}
         </span>
       </button>
 

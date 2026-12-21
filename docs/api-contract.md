@@ -11,18 +11,18 @@
   "number": "853933",
   "currency": "RUB",
   "stage": {
-    "code": "partially_quoted",
-    "title": "Предложение готово частично",
-    "description": "Подобрана часть позиций, по остальным подбор продолжается.",
-    "next": "Подберём оставшиеся позиции, итог может измениться.",
+    "code": "sourcing",
+    "title": "Подбираем товары",
+    "description": "Часть позиций уже подобрана, по остальным подбор продолжается.",
+    "next": "Пока не обработаны все позиции, мы остаёмся на этом этапе.",
     "actionRequired": false,
     "actionText": null,
     "steps": [
-      { "code": "received", "title": "Заявка получена", "state": "done" },
-      { "code": "sourcing", "title": "Подбор товаров", "state": "done" },
-      { "code": "partially_quoted", "title": "Предложение готово частично", "state": "current" },
-      { "code": "needs_decision", "title": "Ваше решение", "state": "upcoming" },
-      { "code": "in_fulfilment", "title": "Отгрузка", "state": "upcoming" }
+      { "code": "received", "title": "Заявка получена", "state": "done", "note": null },
+      { "code": "sourcing", "title": "Подбор товаров", "state": "current", "note": "Подобрано 9 из 10. Ищем оставшуюся позицию." },
+      { "code": "clarification", "title": "Уточнение", "state": "upcoming", "note": null },
+      { "code": "payment", "title": "Оплата", "state": "upcoming", "note": null },
+      { "code": "fulfilment", "title": "Отгрузка", "state": "upcoming", "note": null }
     ]
   },
   "payment": { "status": "unpaid", "title": "Ожидает оплаты" },
@@ -79,7 +79,8 @@
 ```
 
 Поля:
-- `stage.steps[].state`: `done` | `current` | `upcoming`.
+- `stage.code` и `steps[].code`: `received` | `sourcing` | `clarification` | `payment` | `fulfilment`.
+- `stage.steps[].state`: `done` | `current` | `upcoming`; `note` — короткое пояснение только у текущего этапа, у остальных `null`.
 - `payment.status`: `not_invoiced` | `unpaid` | `paid`.
 - `invoice`: `null`, пока счёт не выставлен (этапы 1–2).
 - `items[].status`: `matched` | `pending` | `unavailable`.
@@ -107,7 +108,7 @@ PDF-счёт. Ответ `200`: `Content-Type: application/pdf`, `Content-Dispos
 | 504 | `timeout` | сервер не ответил вовремя (имитируется в демо) |
 
 ## Демо-режим (только `VITE_DEMO=true` / мок)
-- Заголовок запроса `X-Demo-Stage: received | sourcing | partially_quoted | needs_decision | in_fulfilment` задаёт этап. По умолчанию `partially_quoted`.
+- Заголовок запроса `X-Demo-Stage: received | sourcing_started | sourcing_partial | clarification | payment | fulfilment` задаёт сценарий (этап `sourcing` показан двумя сценариями). По умолчанию `sourcing_partial`. Описание: `docs/statuses.md`.
 - Заголовок `X-Demo-Fail: 404 | 500 | timeout` имитирует ошибку.
 - Реальный бэкенд эти заголовки не знает и игнорирует.
 - Страница в обычном режиме эти заголовки не отправляет; их добавляет только `DemoPanel` через общий клиент.

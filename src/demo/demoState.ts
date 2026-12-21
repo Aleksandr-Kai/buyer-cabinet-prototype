@@ -1,5 +1,4 @@
 import { setHeaderProvider } from '../api/client'
-import { stageCodeSchema, type StageCode } from '../api/schemas'
 
 /**
  * Состояние демо-режима: выбранный этап и имитация сбоя.
@@ -7,13 +6,19 @@ import { stageCodeSchema, type StageCode } from '../api/schemas'
  * Страница про демо ничего не знает: панель лишь добавляет заголовки к запросам.
  */
 
-export const DEMO_STAGES: { code: StageCode; label: string }[] = [
+/** Сценарии демо. Значения передаются серверу в заголовке X-Demo-Stage. */
+export const DEMO_STAGES = [
   { code: 'received', label: '1. Заявка получена' },
-  { code: 'sourcing', label: '2. Подбор товаров' },
-  { code: 'partially_quoted', label: '3. Предложение частично' },
-  { code: 'needs_decision', label: '4. Нужно решение' },
-  { code: 'in_fulfilment', label: '5. Оплачено, отгрузка' },
-]
+  { code: 'sourcing_started', label: '2. Подбор: только начали' },
+  { code: 'sourcing_partial', label: '2. Подбор: подобрано 9 из 10' },
+  { code: 'clarification', label: '3. Уточнение' },
+  { code: 'payment', label: '4. Ожидаем оплату' },
+  { code: 'fulfilment', label: '5. Оплачено, отгрузка' },
+] as const
+
+export type DemoStage = (typeof DEMO_STAGES)[number]['code']
+
+export const DEFAULT_DEMO_STAGE: DemoStage = 'sourcing_partial'
 
 export const DEMO_FAILS = [
   { code: 'none', label: 'Без сбоя' },
@@ -25,15 +30,15 @@ export const DEMO_FAILS = [
 export type DemoFail = (typeof DEMO_FAILS)[number]['code']
 
 export interface DemoState {
-  stage: StageCode | null
+  stage: DemoStage | null
   fail: DemoFail
 }
 
 function readUrl(): DemoState {
   const params = new URLSearchParams(window.location.search)
-  const stage = stageCodeSchema.safeParse(params.get('stage'))
+  const stage = DEMO_STAGES.find((s) => s.code === params.get('stage'))?.code ?? null
   const fail = DEMO_FAILS.find((f) => f.code === params.get('fail'))?.code ?? 'none'
-  return { stage: stage.success ? stage.data : null, fail }
+  return { stage, fail }
 }
 
 let state: DemoState = readUrl()

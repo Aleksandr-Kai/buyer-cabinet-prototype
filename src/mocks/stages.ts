@@ -1,97 +1,176 @@
 import type { Order, PaymentStatus, StageCode } from '../api/schemas'
 import raw from './order.json'
 
-/** «Серверная» логика: по этапу собирает ответ API. Страница эту логику не знает. */
+/**
+ * «Серверная» логика: по сценарию собирает ответ API. Страница эту логику не знает.
+ *
+ * Этап подбора длится, пока не обработана вся заявка. Поэтому у этапа `sourcing`
+ * два демо-сценария: подбор только начат и «подобрано 9 из 10».
+ */
 
-interface StageDef {
-  code: StageCode
-  stepTitle: string
-  title: string
-  description: string
-  next: string
-  actionRequired: boolean
-  actionText: string | null
-  payment: PaymentStatus
-}
+export type Scenario =
+  | 'received'
+  | 'sourcing_started'
+  | 'sourcing_partial'
+  | 'clarification'
+  | 'payment'
+  | 'fulfilment'
 
-export const STAGES: StageDef[] = [
-  {
-    code: 'received',
-    stepTitle: 'Заявка получена',
-    title: 'Заявка получена',
-    description: 'Мы приняли вашу заявку, она в очереди на обработку.',
-    next: 'Менеджер начнёт подбор товаров.',
-    actionRequired: false,
-    actionText: null,
-    payment: 'not_invoiced',
-  },
-  {
-    code: 'sourcing',
-    stepTitle: 'Подбор товаров',
-    title: 'Подбираем товары',
-    description: 'Сотрудники ищут товары у поставщиков по вашим позициям.',
-    next: 'Сообщим, когда будут цены и сроки.',
-    actionRequired: false,
-    actionText: null,
-    payment: 'not_invoiced',
-  },
-  {
-    code: 'partially_quoted',
-    stepTitle: 'Предложение',
-    title: 'Предложение готово частично',
-    description:
-      'Подобрана часть позиций, по остальным подбор продолжается. Выставлен предварительный счёт на подобранные позиции.',
-    next: 'Подберём оставшиеся позиции, итог может измениться.',
-    actionRequired: false,
-    actionText: null,
-    payment: 'unpaid',
-  },
-  {
-    code: 'needs_decision',
-    stepTitle: 'Ваше решение',
-    title: 'Нужно ваше решение',
-    description: 'Одну позицию подобрать не удалось.',
-    next: 'Менеджер ждёт вашего ответа по замене этой позиции.',
-    actionRequired: true,
-    actionText:
-      'Оплатите счёт на подобранные позиции или свяжитесь с менеджером, чтобы обсудить замену недостающей позиции.',
-    payment: 'unpaid',
-  },
-  {
-    code: 'in_fulfilment',
-    stepTitle: 'Отгрузка',
-    title: 'Оплачено, готовим отгрузку',
-    description: 'Оплата получена, товары комплектуются.',
-    next: 'Передадим заказ в отгрузку в указанные сроки.',
-    actionRequired: false,
-    actionText: null,
-    payment: 'paid',
-  },
+export const SCENARIOS: Scenario[] = [
+  'received',
+  'sourcing_started',
+  'sourcing_partial',
+  'clarification',
+  'payment',
+  'fulfilment',
 ]
 
-export const DEFAULT_STAGE: StageCode = 'partially_quoted'
+export const DEFAULT_SCENARIO: Scenario = 'sourcing_partial'
 
-export const PAYMENT_TITLES: Record<PaymentStatus, string> = {
+export function isScenario(value: string | null): value is Scenario {
+  return SCENARIOS.some((s) => s === value)
+}
+
+const STEPS: { code: StageCode; title: string }[] = [
+  { code: 'received', title: 'Заявка получена' },
+  { code: 'sourcing', title: 'Подбор товаров' },
+  { code: 'clarification', title: 'Уточнение' },
+  { code: 'payment', title: 'Оплата' },
+  { code: 'fulfilment', title: 'Отгрузка' },
+]
+
+const PAYMENT_TITLES: Record<PaymentStatus, string> = {
   not_invoiced: 'Счёт ещё не выставлен',
   unpaid: 'Ожидает оплаты',
   paid: 'Оплачено',
 }
 
-export function isStageCode(value: string | null): value is StageCode {
-  return STAGES.some((s) => s.code === value)
+interface ScenarioDef {
+  stage: StageCode
+  title: string
+  description: string
+  next: string
+  stepNote: string
+  actionText: string | null
+  /** Показывать ли предложения по подобранным позициям. */
+  showQuotes: boolean
+  /** Что с позицией, по которой предложения нет. */
+  unquoted: { status: 'pending' | 'unavailable'; note: string }
+  /** Подбор завершён и итог окончательный. */
+  final: boolean
+  payment: PaymentStatus
+  paymentTitle?: string
+  summaryNote: (quoted: number, total: number) => string
+}
+
+const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
+  received: {
+    stage: 'received',
+    title: 'Заявка получена',
+    description: 'Мы приняли вашу заявку, она в очереди на обработку.',
+    next: 'Менеджер начнёт подбор товаров.',
+    stepNote: 'Заявка принята, ждёт своей очереди.',
+    actionText: null,
+    showQuotes: false,
+    unquoted: { status: 'pending', note: 'Позиция в очереди на подбор.' },
+    final: false,
+    payment: 'not_invoiced',
+    summaryNote: () => 'Итог будет рассчитан, когда мы подберём товары.',
+  },
+  sourcing_started: {
+    stage: 'sourcing',
+    title: 'Подбираем товары',
+    description: 'Сотрудники ищут товары у поставщиков для каждой позиции вашей заявки.',
+    next: 'Пока не обработаны все позиции, мы остаёмся на этом этапе. Затем либо уточним недостающее, либо выставим счёт.',
+    stepNote: 'Ищем товары у поставщиков: пока подобрано 0 из 10.',
+    actionText: null,
+    showQuotes: false,
+    unquoted: { status: 'pending', note: 'Ищем подходящий товар у поставщиков.' },
+    final: false,
+    payment: 'not_invoiced',
+    summaryNote: () => 'Итог будет рассчитан, когда мы подберём товары.',
+  },
+  sourcing_partial: {
+    stage: 'sourcing',
+    title: 'Подбираем товары',
+    description:
+      'Часть позиций уже подобрана, по остальным подбор продолжается. Выставлен предварительный счёт на подобранные позиции.',
+    next: 'Пока не обработаны все позиции, мы остаёмся на этом этапе. Затем либо уточним недостающее, либо выставим окончательный счёт.',
+    stepNote: 'Подобрано 9 из 10. Ищем оставшуюся позицию.',
+    actionText: null,
+    showQuotes: true,
+    unquoted: {
+      status: 'pending',
+      note: 'Подбираем у поставщиков. Цену и срок сообщим, когда подберём.',
+    },
+    final: false,
+    payment: 'unpaid',
+    paymentTitle: 'Не оплачено (счёт предварительный)',
+    summaryNote: (q, t) =>
+      `Итог по ${q} из ${t} позиций. Остальные позиции ещё в подборе, итог может измениться.`,
+  },
+  clarification: {
+    stage: 'clarification',
+    title: 'Нужно ваше уточнение',
+    description: 'Мы обработали все позиции, но одну подобрать не удалось.',
+    next: 'После вашего решения выставим окончательный счёт.',
+    stepNote: 'Одну позицию подобрать не удалось, нужен ваш ответ.',
+    actionText:
+      'Выберите: оплатить заказ без этой позиции или обсудить с менеджером возможную замену.',
+    showQuotes: true,
+    unquoted: {
+      status: 'unavailable',
+      note: 'Поставщики не смогли предложить эту позицию. Менеджер свяжется с вами по замене.',
+    },
+    final: false,
+    payment: 'unpaid',
+    paymentTitle: 'Не оплачено (счёт предварительный)',
+    summaryNote: (q, t) =>
+      `Итог по ${q} из ${t} позиций. Окончательным станет после вашего решения по недостающей позиции.`,
+  },
+  payment: {
+    stage: 'payment',
+    title: 'Ожидаем оплату',
+    description: 'Все позиции обработаны, окончательный счёт готов.',
+    next: 'После оплаты передадим заказ в отгрузку.',
+    stepNote: 'Подбор завершён, счёт готов, ждём оплату.',
+    actionText: 'Оплатите счёт, чтобы мы передали заказ в отгрузку.',
+    showQuotes: true,
+    unquoted: {
+      status: 'unavailable',
+      note: 'Эта позиция в заказ не входит.',
+    },
+    final: true,
+    payment: 'unpaid',
+    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Недостающая позиция в заказ не входит.`,
+  },
+  fulfilment: {
+    stage: 'fulfilment',
+    title: 'Оплачено, готовим отгрузку',
+    description: 'Оплата получена, товары комплектуются.',
+    next: 'Передадим заказ в отгрузку в указанные сроки.',
+    stepNote: 'Оплата получена, комплектуем заказ.',
+    actionText: null,
+    showQuotes: true,
+    unquoted: {
+      status: 'unavailable',
+      note: 'Эта позиция в заказ не входит.',
+    },
+    final: true,
+    payment: 'paid',
+    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Недостающая позиция в заказ не входит.`,
+  },
 }
 
 export const ORDER_NUMBER = raw.number
 
-export function buildOrder(stageCode: StageCode): Order {
-  const stageIndex = STAGES.findIndex((s) => s.code === stageCode)
-  const stage = STAGES[stageIndex]
-  const quoting = stageIndex >= 2 // с этапа 3 есть предложение по подобранным позициям
-  const decided = stageIndex >= 3 // с этапа 4 неподобранная позиция признана недоступной
+export function buildOrder(scenario: Scenario): Order {
+  const def = SCENARIO_DEFS[scenario]
+  const stageIndex = STEPS.findIndex((s) => s.code === def.stage)
 
   const items: Order['items'] = raw.items.map((item) => {
     const base = { id: item.id, clientName: item.clientName, quantity: item.quantity, unit: item.unit }
-    if (quoting && item.status === 'matched') {
+    if (def.showQuotes && item.status === 'matched') {
       return {
         ...base,
         status: 'matched' as const,
@@ -105,54 +184,36 @@ export function buildOrder(stageCode: StageCode): Order {
         statusNote: null,
       }
     }
-    if (decided && item.status === 'pending') {
-      return {
-        ...base,
-        status: 'unavailable' as const,
-        proposal: null,
-        statusNote:
-          'Поставщики не смогли предложить эту позицию. В итог она не входит, менеджер свяжется с вами по замене.',
-      }
-    }
-    return {
-      ...base,
-      status: 'pending' as const,
-      proposal: null,
-      statusNote: quoting
-        ? 'Подбираем у поставщиков. Цену и срок сообщим, когда подберём.'
-        : stageIndex === 0
-          ? 'Позиция в очереди на подбор.'
-          : 'Ищем подходящий товар у поставщиков.',
-    }
+    return { ...base, status: def.unquoted.status, proposal: null, statusNote: def.unquoted.note }
   })
 
   const matched = items.filter((i) => i.proposal !== null)
   const total = matched.reduce((acc, i) => acc + (i.proposal?.lineTotalKopecks ?? 0), 0)
   const totalItems = items.length
-  const isFinal = decided
 
   return {
     number: raw.number,
     currency: 'RUB',
     stage: {
-      code: stage.code,
-      title: stage.title,
-      description: stage.description,
-      next: stage.next,
-      actionRequired: stage.actionRequired,
-      actionText: stage.actionText,
-      steps: STAGES.map((s, i) => ({
+      code: def.stage,
+      title: def.title,
+      description: def.description,
+      next: def.next,
+      actionRequired: def.actionText !== null,
+      actionText: def.actionText,
+      steps: STEPS.map((s, i) => ({
         code: s.code,
-        title: s.stepTitle,
+        title: s.title,
         state: i < stageIndex ? 'done' : i === stageIndex ? 'current' : 'upcoming',
+        note: i === stageIndex ? def.stepNote : null,
       })),
     },
-    payment: { status: stage.payment, title: PAYMENT_TITLES[stage.payment] },
+    payment: { status: def.payment, title: def.paymentTitle ?? PAYMENT_TITLES[def.payment] },
     payer: raw.payer,
-    invoice: quoting
+    invoice: matched.length
       ? {
           number: raw.invoice.number,
-          isPreliminary: !isFinal,
+          isPreliminary: !def.final,
           isTraining: raw.invoice.isTraining,
           coversItems: matched.length,
           totalItems,
@@ -164,12 +225,8 @@ export function buildOrder(stageCode: StageCode): Order {
       totalItems,
       quotedItems: matched.length,
       totalKopecks: matched.length === 0 ? null : total,
-      isFinal,
-      note: !quoting
-        ? 'Итог будет рассчитан, когда мы подберём товары.'
-        : isFinal
-          ? `Итог по ${matched.length} из ${totalItems} позиций. Позиция, которую не удалось подобрать, в итог не входит.`
-          : `Итог по ${matched.length} из ${totalItems} позиций. Остальные позиции ещё в подборе, итог может измениться.`,
+      isFinal: def.final,
+      note: def.summaryNote(matched.length, totalItems),
     },
   }
 }

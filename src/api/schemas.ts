@@ -5,9 +5,9 @@ import { z } from 'zod'
 export const stageCodeSchema = z.enum([
   'received',
   'sourcing',
-  'partially_quoted',
-  'needs_decision',
-  'in_fulfilment',
+  'clarification',
+  'payment',
+  'fulfilment',
 ])
 export type StageCode = z.infer<typeof stageCodeSchema>
 
@@ -20,6 +20,8 @@ const stepSchema = z.object({
   code: stageCodeSchema,
   title: z.string(),
   state: z.enum(['done', 'current', 'upcoming']),
+  /** Короткое пояснение под активным этапом: что происходит или почему мы здесь. У остальных null. */
+  note: z.string().nullable(),
 })
 
 const stageSchema = z.object({

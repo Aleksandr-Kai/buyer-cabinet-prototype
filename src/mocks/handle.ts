@@ -1,5 +1,5 @@
 import { apiErrorBodySchema } from '../api/schemas'
-import { buildOrder, DEFAULT_STAGE, isStageCode, ORDER_NUMBER } from './stages'
+import { buildOrder, DEFAULT_SCENARIO, isScenario, ORDER_NUMBER } from './stages'
 
 /** Мок «бэкенда»: принимает настоящий Request, возвращает настоящий Response. */
 
@@ -40,7 +40,7 @@ export async function handle(request: Request, deps: HandlerDeps): Promise<Respo
   }
 
   const stageHeader = request.headers.get('X-Demo-Stage')
-  const order = buildOrder(isStageCode(stageHeader) ? stageHeader : DEFAULT_STAGE)
+  const order = buildOrder(isScenario(stageHeader) ? stageHeader : DEFAULT_SCENARIO)
 
   if (sub === undefined) return Response.json(order)
 

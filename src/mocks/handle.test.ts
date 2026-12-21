@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { getOrderFromResponse } from './testUtils'
 import { orderSchema } from '../api/schemas'
 import { handle, type HandlerDeps } from './handle'
-import { STAGES } from './stages'
+import { SCENARIOS } from './stages'
 
 const deps: HandlerDeps = {
   loadInvoice: async () => {
@@ -29,7 +29,7 @@ describe('GET /api/orders/:number', () => {
     expect(order.summary.quotedItems).toBe(9)
     expect(order.summary.totalItems).toBe(10)
     expect(order.summary.isFinal).toBe(false)
-    expect(order.stage.code).toBe('partially_quoted')
+    expect(order.stage.code).toBe('sourcing')
     expect(order.payment.status).toBe('unpaid')
   })
 
@@ -50,13 +50,13 @@ describe('GET /api/orders/:number', () => {
     expect(pending?.statusNote).toBeTruthy()
   })
 
-  it.each(STAGES.map((s) => s.code))('этап %s проходит валидацию контракта', async (code) => {
+  it.each(SCENARIOS)('сценарий %s проходит валидацию контракта', async (code) => {
     const response = await call('/api/orders/853933', { 'X-Demo-Stage': code })
     expect(orderSchema.safeParse(await response.json()).success).toBe(true)
   })
 
   it('до подбора итог равен null, а не нулю', async () => {
-    for (const code of ['received', 'sourcing'] as const) {
+    for (const code of ['received', 'sourcing_started'] as const) {
       const order = await getOrderFromResponse(
         await call('/api/orders/853933', { 'X-Demo-Stage': code }),
       )
@@ -66,20 +66,57 @@ describe('GET /api/orders/:number', () => {
     }
   })
 
-  it('на этапе решения позиция 10 недоступна, итог окончательный и не изменился', async () => {
+  it('подбор остаётся текущим этапом, пока обработаны не все позиции', async () => {
+    for (const code of ['sourcing_started', 'sourcing_partial'] as const) {
+      const order = await getOrderFromResponse(
+        await call('/api/orders/853933', { 'X-Demo-Stage': code }),
+      )
+      expect(order.stage.code).toBe('sourcing')
+      expect(order.stage.steps.find((s) => s.state === 'current')?.code).toBe('sourcing')
+      expect(order.stage.actionRequired).toBe(false)
+    }
+  })
+
+  it('пояснение есть только у активного этапа', async () => {
+    for (const code of SCENARIOS) {
+      const order = await getOrderFromResponse(
+        await call('/api/orders/853933', { 'X-Demo-Stage': code }),
+      )
+      const withNote = order.stage.steps.filter((s) => s.note !== null)
+      expect(withNote).toHaveLength(1)
+      expect(withNote[0].state).toBe('current')
+    }
+  })
+
+  it('уточнение: позиция 10 недоступна, нужно действие, итог ещё не окончательный', async () => {
     const order = await getOrderFromResponse(
-      await call('/api/orders/853933', { 'X-Demo-Stage': 'needs_decision' }),
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'clarification' }),
     )
+    expect(order.stage.code).toBe('clarification')
     expect(order.stage.actionRequired).toBe(true)
     expect(order.items.find((i) => i.id === 10)?.status).toBe('unavailable')
     expect(order.summary.totalKopecks).toBe(13_178_600)
-    expect(order.summary.isFinal).toBe(true)
+    expect(order.summary.isFinal).toBe(false)
+    expect(order.invoice?.isPreliminary).toBe(true)
   })
 
-  it('на последнем этапе заявка оплачена', async () => {
+  it('оплата: итог окончательный, счёт не предварительный, ждём оплату', async () => {
     const order = await getOrderFromResponse(
-      await call('/api/orders/853933', { 'X-Demo-Stage': 'in_fulfilment' }),
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'payment' }),
     )
+    expect(order.stage.code).toBe('payment')
+    expect(order.stage.actionRequired).toBe(true)
+    expect(order.summary.isFinal).toBe(true)
+    expect(order.invoice?.isPreliminary).toBe(false)
+    expect(order.payment.status).toBe('unpaid')
+    expect(order.summary.totalKopecks).toBe(13_178_600)
+  })
+
+  it('отгрузка только после оплаты', async () => {
+    const order = await getOrderFromResponse(
+      await call('/api/orders/853933', { 'X-Demo-Stage': 'fulfilment' }),
+    )
+    expect(order.stage.code).toBe('fulfilment')
     expect(order.payment.status).toBe('paid')
   })
 
@@ -102,7 +139,7 @@ describe('GET /api/orders/:number/invoice', () => {
   })
 
   it('до выставления счёта отвечает 409', async () => {
-    const response = await call('/api/orders/853933/invoice', { 'X-Demo-Stage': 'sourcing' })
+    const response = await call('/api/orders/853933/invoice', { 'X-Demo-Stage': 'sourcing_started' })
     expect(response.status).toBe(409)
   })
 })

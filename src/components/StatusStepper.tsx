@@ -69,6 +69,11 @@ export default function StatusStepper({ steps }: { steps: Step[] }) {
                   {step.title}
                 </p>
                 <p className="sr-only">{STATE_LABEL[step.state]}</p>
+                {step.note && (
+                  <p className="mt-1 text-xs leading-snug text-slate-600 md:mx-auto md:max-w-[11rem]">
+                    {step.note}
+                  </p>
+                )}
               </div>
             </li>
           )
