@@ -1,13 +1,21 @@
 import type { Order } from '../api/schemas'
 import ItemCard from './ItemCard'
 
+/**
+ * Показывать первыми позиции, по которым нужно решение покупателя (есть `actions`).
+ *
+ * Сейчас ВЫКЛЮЧЕНО: список идёт в порядке, который вернул сервер. Код оставлен осознанно,
+ * как готовая возможность. Чтобы включить, достаточно поставить `true`.
+ * Номер позиции берётся из `id`, поэтому при включении нумерация не «ломается».
+ */
+const PRIORITIZE_ACTIONABLE_ITEMS = false
+
 export default function ItemsList({ order }: { order: Order }) {
   const { quotedItems, totalItems } = order.summary
   const percent = Math.round((quotedItems / totalItems) * 100)
-  // Позиции, по которым нужно решение покупателя, показываем первыми (порядок остальных сохраняется).
-  const items = [...order.items].sort(
-    (a, b) => Number(b.actions.length > 0) - Number(a.actions.length > 0),
-  )
+  const items = PRIORITIZE_ACTIONABLE_ITEMS
+    ? [...order.items].sort((a, b) => Number(b.actions.length > 0) - Number(a.actions.length > 0))
+    : order.items
 
   return (
     <section aria-labelledby="items-title">
