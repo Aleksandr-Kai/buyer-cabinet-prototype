@@ -16,7 +16,7 @@ const PLAY_STEP_MS = 2500
 export default function DemoPanel() {
   const queryClient = useQueryClient()
   const state = useSyncExternalStore(subscribeDemo, getDemoState)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(() => window.innerWidth >= 1280)
   const [playing, setPlaying] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
