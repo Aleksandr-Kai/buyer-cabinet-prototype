@@ -135,7 +135,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     title: 'Ожидаем оплату',
     description: 'Все позиции обработаны, окончательный счёт готов.',
     next: 'После оплаты передадим заказ в отгрузку.',
-    stepNote: 'Подбор завершён, счёт готов, ждём оплату.',
+    stepNote: 'Счёт готов, ждём оплату.',
     actionText: 'Оплатите счёт, чтобы мы передали заказ в отгрузку.',
     showQuotes: true,
     unquoted: {
