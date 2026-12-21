@@ -1,5 +1,6 @@
 import type { ItemAction, Order, PaymentStatus, StageCode } from '../api/schemas'
 import raw from './order.json'
+import { decisionOn, notFound, notIncluded, remainingSearch, withoutThese } from './text'
 
 /**
  * «Серверная» логика: по сценарию собирает ответ API. Страница эту логику не знает.
@@ -45,13 +46,20 @@ const PAYMENT_TITLES: Record<PaymentStatus, string> = {
   paid: 'Оплачено',
 }
 
+/** Сколько позиций в заявке и сколько из них без предложения. */
+interface Counts {
+  quoted: number
+  total: number
+  missing: number
+}
+
 interface ScenarioDef {
   stage: StageCode
   title: string
   description: string
   next: string
-  stepNote: string
-  actionText: string | null
+  stepNote: (c: Counts) => string
+  actionText: ((c: Counts) => string) | null
   /** Показывать ли предложения по подобранным позициям. */
   showQuotes: boolean
   /** Что с позицией, по которой предложения нет. */
@@ -60,7 +68,7 @@ interface ScenarioDef {
   final: boolean
   payment: PaymentStatus
   paymentTitle?: string
-  summaryNote: (quoted: number, total: number) => string
+  summaryNote: (c: Counts) => string
 }
 
 const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
@@ -69,7 +77,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     title: 'Заявка получена',
     description: 'Мы приняли вашу заявку, она в очереди на обработку.',
     next: 'Менеджер начнёт подбор товаров.',
-    stepNote: 'Заявка принята, ждёт своей очереди.',
+    stepNote: () => 'Заявка принята, ждёт своей очереди.',
     actionText: null,
     showQuotes: false,
     unquoted: { status: 'pending', note: 'Позиция в очереди на подбор.', actions: [] },
@@ -82,7 +90,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     title: 'Подбираем товары',
     description: 'Сотрудники ищут товары у поставщиков для каждой позиции вашей заявки.',
     next: 'Пока не обработаны все позиции, мы остаёмся на этом этапе. Затем либо уточним недостающее, либо выставим счёт.',
-    stepNote: 'Ищем товары у поставщиков: пока подобрано 0 из 10.',
+    stepNote: (c) => `Ищем товары у поставщиков: пока подобрано 0 из ${c.total}.`,
     actionText: null,
     showQuotes: false,
     unquoted: { status: 'pending', note: 'Ищем подходящий товар у поставщиков.', actions: [] },
@@ -96,7 +104,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     description:
       'Часть позиций уже подобрана, по остальным подбор продолжается. Выставлен предварительный счёт на подобранные позиции.',
     next: 'Пока не обработаны все позиции, мы остаёмся на этом этапе. Затем либо уточним недостающее, либо выставим окончательный счёт.',
-    stepNote: 'Подобрано 9 из 10. Ищем оставшуюся позицию.',
+    stepNote: (c) => `Подобрано ${c.quoted} из ${c.total}. ${remainingSearch(c.missing)}`,
     actionText: null,
     showQuotes: true,
     unquoted: {
@@ -107,17 +115,17 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     final: false,
     payment: 'unpaid',
     paymentTitle: 'Не оплачено (счёт предварительный)',
-    summaryNote: (q, t) =>
-      `Итог по ${q} из ${t} позиций. Остальные позиции ещё в подборе, итог может измениться.`,
+    summaryNote: (c) =>
+      `Итог по ${c.quoted} из ${c.total} позиций. Остальные позиции ещё в подборе, итог может измениться.`,
   },
   clarification: {
     stage: 'clarification',
     title: 'Нужно ваше уточнение',
-    description: 'Мы обработали все позиции, но одну подобрать не удалось.',
+    description: 'Мы обработали все позиции, но не по всем удалось подобрать товар.',
     next: 'После вашего решения выставим окончательный счёт.',
-    stepNote: 'Одну позицию подобрать не удалось, нужен ваш ответ.',
-    actionText:
-      'Выберите: оплатить заказ без этой позиции или обсудить с менеджером возможную замену.',
+    stepNote: (c) => `${notFound(c.missing)}, нужен ваш ответ.`,
+    actionText: (c) =>
+      `Выберите: оплатить заказ ${withoutThese(c.missing)} или обсудить с менеджером возможную замену.`,
     showQuotes: true,
     unquoted: {
       status: 'unavailable',
@@ -127,16 +135,16 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     final: false,
     payment: 'unpaid',
     paymentTitle: 'Не оплачено (счёт предварительный)',
-    summaryNote: (q, t) =>
-      `Итог по ${q} из ${t} позиций. Окончательным станет после вашего решения по недостающей позиции.`,
+    summaryNote: (c) =>
+      `Итог по ${c.quoted} из ${c.total} позиций. Окончательным станет после вашего решения по ${decisionOn(c.missing)}.`,
   },
   payment: {
     stage: 'payment',
     title: 'Ожидаем оплату',
     description: 'Все позиции обработаны, окончательный счёт готов.',
     next: 'После оплаты передадим заказ в отгрузку.',
-    stepNote: 'Счёт готов, ждём оплату.',
-    actionText: 'Оплатите счёт, чтобы мы передали заказ в отгрузку.',
+    stepNote: () => 'Счёт готов, ждём оплату.',
+    actionText: () => 'Оплатите счёт, чтобы мы передали заказ в отгрузку.',
     showQuotes: true,
     unquoted: {
       status: 'excluded',
@@ -145,14 +153,14 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     },
     final: true,
     payment: 'unpaid',
-    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Позиция, которую не удалось подобрать, в заказ не входит.`,
+    summaryNote: (c) => `Окончательный итог по ${c.quoted} из ${c.total} позиций. ${notIncluded(c.missing)}`,
   },
   fulfilment: {
     stage: 'fulfilment',
     title: 'Оплачено, готовим отгрузку',
     description: 'Оплата получена, товары комплектуются.',
     next: 'Передадим заказ в отгрузку в указанные сроки.',
-    stepNote: 'Оплата получена, комплектуем заказ.',
+    stepNote: () => 'Оплата получена, комплектуем заказ.',
     actionText: null,
     showQuotes: true,
     unquoted: {
@@ -162,7 +170,7 @@ const SCENARIO_DEFS: Record<Scenario, ScenarioDef> = {
     },
     final: true,
     payment: 'paid',
-    summaryNote: (q, t) => `Окончательный итог по ${q} из ${t} позиций. Позиция, которую не удалось подобрать, в заказ не входит.`,
+    summaryNote: (c) => `Окончательный итог по ${c.quoted} из ${c.total} позиций. ${notIncluded(c.missing)}`,
   },
 }
 
@@ -201,6 +209,13 @@ export function buildOrder(scenario: Scenario): Order {
   const matched = items.filter((i) => i.proposal !== null)
   const total = matched.reduce((acc, i) => acc + (i.proposal?.lineTotalKopecks ?? 0), 0)
   const totalItems = items.length
+  // Позиции без предложения считаем по исходным данным, а не по тому, что показано в сценарии.
+  const missing = raw.items.filter((i) => i.status !== 'matched').length
+  const counts: Counts = {
+    quoted: raw.items.length - missing,
+    total: totalItems,
+    missing,
+  }
 
   return {
     number: raw.number,
@@ -211,12 +226,12 @@ export function buildOrder(scenario: Scenario): Order {
       description: def.description,
       next: def.next,
       actionRequired: def.actionText !== null,
-      actionText: def.actionText,
+      actionText: def.actionText ? def.actionText(counts) : null,
       steps: STEPS.map((s, i) => ({
         code: s.code,
         title: s.title,
         state: i < stageIndex ? 'done' : i === stageIndex ? 'current' : 'upcoming',
-        note: i === stageIndex ? def.stepNote : null,
+        note: i === stageIndex ? def.stepNote(counts) : null,
       })),
     },
     payment: { status: def.payment, title: def.paymentTitle ?? PAYMENT_TITLES[def.payment] },
@@ -237,7 +252,7 @@ export function buildOrder(scenario: Scenario): Order {
       quotedItems: matched.length,
       totalKopecks: matched.length === 0 ? null : total,
       isFinal: def.final,
-      note: def.summaryNote(matched.length, totalItems),
+      note: def.summaryNote(counts),
     },
   }
 }
