@@ -11,12 +11,13 @@
 - [ ] Утвердить хостинг и имя репозитория (предложено: Vercel, `buyer-cabinet-prototype`)
 
 ## Этап 1. Скелет и деплой
-- [ ] `npm create vite` (React + TS), подключить Tailwind, ESLint, Vitest
-- [ ] Положить `materials/order.json` в `src/mocks/`, `materials/invoice-demo.pdf` в `src/mocks/assets/`
-- [ ] Создать репозиторий GitHub, `.gitignore` с `notes/` и `materials/`
-- [ ] Заглушка страницы с `fetch('/api/orders/853933')`
-- [ ] Подключить автодеплой, получить HTTPS-ссылку на production-домен
-- [ ] Проверить заглушку в инкогнито и с телефона
+- [x] `npm create vite` (React + TS), подключить Tailwind, ESLint, Vitest
+- [x] Положить `materials/order.json` в `src/mocks/`, `materials/invoice-demo.pdf` в `src/mocks/assets/`
+- [x] Создать репозиторий GitHub, `.gitignore` с `notes/` и `materials/`
+- [x] Заглушка страницы с `fetch('/api/orders/853933')`
+- [x] Деплой на production: https://buyer-cabinet-prototype-amber.vercel.app (вручную `vercel deploy --prod`)
+- [ ] Автодеплой из GitHub: выдать приложению Vercel доступ к репозиторию
+- [ ] Проверить заглушку в инкогнито и с телефона (curl и браузер ок; телефон проверить вручную)
 
 ## Этап 2. Контракт, клиент, мок
 - [ ] `src/api/schemas.ts`: Zod-схемы заказа, позиции (`matched` | `pending`), этапа, оплаты
